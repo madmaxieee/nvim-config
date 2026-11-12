@@ -60,6 +60,22 @@ local function resize_split(session, editor, agent)
   end
 end
 
+-- The agent pane paired with this editor by label, e.g. after Rex's
+-- restart_agent replaced the pane with a new block.
+local function find_paired(session)
+  local editor = vim.env.REX_BLOCK
+  if not editor or not session then
+    return nil
+  end
+  local listed = decode(run("block", "ls", "-s", session, "--json"))
+  for _, block in ipairs((listed and listed.blocks) or {}) do
+    if block.label == "agentmux:" .. editor then
+      return block.block_id
+    end
+  end
+  return nil
+end
+
 function M.get_pane_id(state)
   local data = state.data
   if not data or not data.pane_id then
@@ -67,6 +83,11 @@ function M.get_pane_id(state)
   end
   local res = run("block", "inspect", "-s", data.session_id, data.pane_id)
   if res.code ~= 0 then
+    local paired = find_paired(data.session_id)
+    if paired then
+      data.pane_id = paired
+      return paired
+    end
     clear(state)
     return nil
   end

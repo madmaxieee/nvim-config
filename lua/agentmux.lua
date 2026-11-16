@@ -22,7 +22,9 @@
 ---@field pane_id string
 
 local function resolve_default_provider()
-  if vim.fn.executable("codex") == 1 then
+  -- On gLinux, /usr/bin/codex is Google's //util/tools/codex, not the Codex
+  -- CLI: it exits right away, taking the agent pane with it.
+  if not require("flags").on_glinux and vim.fn.executable("codex") == 1 then
     return "codex"
   end
   if vim.fn.executable("claude") == 1 then

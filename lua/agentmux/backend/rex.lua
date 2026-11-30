@@ -25,6 +25,21 @@ local function decode(res)
   return ok and result or nil
 end
 
+-- Ask the server which session the editor block lives in. Blocks don't change
+-- sessions, so cache it.
+local session_id
+local function current_session()
+  local editor = vim.env.REX_BLOCK
+  if not editor then
+    return nil
+  end
+  if not session_id then
+    local info = decode(run("block", "inspect", editor, "--json"))
+    session_id = info and info.session_id or nil
+  end
+  return session_id
+end
+
 local function notify_failure(action, res)
   local detail = vim.trim((res.stderr or "") .. "\n" .. (res.stdout or ""))
   vim.notify(
@@ -96,7 +111,7 @@ end
 
 function M.start(state, cfg)
   local editor = vim.env.REX_BLOCK
-  local session = vim.env.REX_SESSION
+  local session = current_session()
   if not editor or not session then
     vim.notify("agentmux: start Neovim inside Rex", vim.log.levels.ERROR)
     return
@@ -146,7 +161,7 @@ function M.start(state, cfg)
 end
 
 function M.restore_or_start(state, cfg, opts)
-  local session = vim.env.REX_SESSION
+  local session = current_session()
   local editor = vim.env.REX_BLOCK
   if not session or not editor then
     M.start(state, cfg)

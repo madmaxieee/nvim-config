@@ -35,7 +35,7 @@ function M.detect()
 
   if require("flags").is_herdr then
     detected = "herdr"
-  elseif vim.env.REX_BLOCK and vim.env.REX_SESSION then
+  elseif vim.env.REX_BLOCK then
     detected = "rex"
   elseif vim.env.HC_TERMINAL_ID then
     detected = "herdr-app"

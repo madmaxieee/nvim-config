@@ -39,6 +39,41 @@ function M.make_diagnostics_filter(to_filter)
   end
 end
 
+--- wrap the default inlay hint handler and truncate labels longer than max_len
+---@param max_len integer
+function M.make_inlay_hint_truncator(max_len)
+  local ellipsis = "…"
+  ---@param hint lsp.InlayHint
+  local function truncate(hint)
+    local label = hint.label
+    if type(label) == "string" then
+      if vim.fn.strchars(label) > max_len then
+        hint.label = vim.fn.strcharpart(label, 0, max_len) .. ellipsis
+      end
+      return
+    end
+    local len = 0
+    for i, part in ipairs(label) do
+      local part_len = vim.fn.strchars(part.value)
+      if len + part_len > max_len then
+        part.value = vim.fn.strcharpart(part.value, 0, max_len - len)
+          .. ellipsis
+        for j = #label, i + 1, -1 do
+          label[j] = nil
+        end
+        return
+      end
+      len = len + part_len
+    end
+  end
+  return function(err, result, ctx)
+    for _, hint in ipairs(result or {}) do
+      truncate(hint)
+    end
+    return vim.lsp.handlers["textDocument/inlayHint"](err, result, ctx)
+  end
+end
+
 local default_disabled_lsp = {
   ["copilot"] = true,
   ["cpplint"] = true,

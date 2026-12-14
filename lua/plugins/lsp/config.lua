@@ -186,7 +186,12 @@ function M.setup(opts)
   local capabilities = require("blink.cmp").get_lsp_capabilities()
   ---@diagnostic disable-next-line: inject-field
   capabilities.offsetEncoding = { "utf-16" }
-  vim.lsp.config("*", { capabilities = capabilities })
+  vim.lsp.config("*", {
+    capabilities = capabilities,
+    handlers = {
+      ["textDocument/inlayHint"] = lsp_utils.make_inlay_hint_truncator(60),
+    },
+  })
   for lsp, config in pairs(server_configs) do
     if type(config) == "function" then
       config = config()

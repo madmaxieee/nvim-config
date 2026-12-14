@@ -7,6 +7,11 @@ local rumdl_args = {
   "MD034.enabled=false",
 }
 
+-- prettierd for projects configured for prettier, oxfmt otherwise
+local function prettier_or_oxfmt()
+  return { "prettierd_project", "oxfmt", stop_after_first = true }
+end
+
 ---@type LazySpec
 return {
   {
@@ -28,19 +33,27 @@ return {
 
         -- mason
         -- keep-sorted start
-        javascript = { "prettierd" },
-        javascriptreact = { "prettierd" },
-        json = { "prettierd" },
-        jsonc = { "prettierd" },
+        css = prettier_or_oxfmt(),
+        graphql = prettier_or_oxfmt(),
+        html = prettier_or_oxfmt(),
+        javascript = prettier_or_oxfmt(),
+        javascriptreact = prettier_or_oxfmt(),
+        json = prettier_or_oxfmt(),
+        json5 = prettier_or_oxfmt(),
+        jsonc = prettier_or_oxfmt(),
         kdl = { "kdlfmt" },
+        less = prettier_or_oxfmt(),
         lua = { "stylua" },
         markdown = { "rumdl" },
         mdx = { "prettierd" },
         python = { "ruff_organize_imports", "ruff_format" },
+        scss = prettier_or_oxfmt(),
         svelte = { "prettierd" },
-        typescript = { "prettierd" },
-        typescriptreact = { "prettierd" },
+        typescript = prettier_or_oxfmt(),
+        typescriptreact = prettier_or_oxfmt(),
         typst = { "typstyle" },
+        vue = prettier_or_oxfmt(),
+        yaml = prettier_or_oxfmt(),
         -- keep-sorted end
 
         -- other
@@ -68,6 +81,27 @@ return {
             return {}
           end
         end,
+        oxfmt = {
+          -- without a project config, use the global default from nix-config
+          prepend_args = function(self, ctx)
+            if self:cwd(ctx) then
+              return {}
+            end
+            local default_config = vim.fs.joinpath(
+              vim.env.XDG_CONFIG_HOME or vim.fs.normalize("~/.config"),
+              "oxfmt/oxfmtrc.json"
+            )
+            if vim.uv.fs_stat(default_config) then
+              return { "-c", default_config }
+            end
+            return {}
+          end,
+        },
+        prettierd_project = {
+          inherit = "prettierd",
+          -- only run when a prettier config is found
+          require_cwd = true,
+        },
         rumdl = {
           prepend_args = rumdl_args,
         },
@@ -166,6 +200,7 @@ return {
       ensure_installed = {
         "google-java-format",
         "kdlfmt",
+        "oxfmt",
         "prettierd",
         "ruff",
         "rumdl",

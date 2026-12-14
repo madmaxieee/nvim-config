@@ -28,7 +28,7 @@ local _SERVERS = {
   "tailwindcss",
   "taplo",
   "tinymist",
-  "ts_ls",
+  "tsc",
   "typos_lsp",
   "yamlls",
   "zls",
@@ -139,15 +139,6 @@ local _SERVER_CONFIGS = {
     },
   },
 
-  ts_ls = {
-    handlers = {
-      -- 71007: ignore client component props must be serializable error
-      ["textDocument/publishDiagnostics"] = lsp_utils.make_diagnostics_filter({
-        code = { 71007 },
-      }),
-    },
-  },
-
   typos_lsp = {
     init_options = {
       diagnosticSeverity = "Warning",
@@ -174,7 +165,7 @@ if require("flags").in_google3 then
     ["jdtls"] = true,
     ["pyrefly"] = true,
     ["ruff"] = true,
-    ["ts_ls"] = true,
+    ["tsc"] = true,
     -- keep-sorted end
   }
   _SERVERS = vim.tbl_filter(function(name)

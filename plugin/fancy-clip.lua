@@ -73,37 +73,8 @@ local function osc5522_write(items)
   end)
 end
 
--- Writes the pasteboard directly through Hammerspoon. Local macOS only, but
+-- Writes the pasteboard directly through Hammerspoon 2. Local macOS only, but
 -- works in any terminal (e.g. Rex, which drops non-text/plain OSC 5522 types).
-local hammerspoon_code = [[
-local file_path = _cli.args[2]
-
-local file = io.open(file_path, "r")
-if not file then
-    io.stderr:write("fancy-clip: Failed to open file: " .. file_path)
-    return
-end
-local raw_json = file:read("*a")
-file:close()
-os.remove(file_path)
-
-if not raw_json then
-    io.stderr:write("fancy-clip: Failed to read file: " .. file_path)
-    return
-end
-
-local parsed = hs.json.decode(raw_json)
-if not parsed then
-    io.stderr:write("fancy-clip: Failed to parse JSON content")
-    return
-end
-
-hs.pasteboard.clearContents()
-for uti, content in pairs(parsed) do
-    hs.pasteboard.writeDataForUTI(nil, uti, content, true)
-end
-]]
-
 local MIME_TO_UTI = {
   ["text/plain"] = "public.utf8-plain-text",
   ["text/html"] = "public.html",
@@ -111,9 +82,9 @@ local MIME_TO_UTI = {
 
 ---@param items {mime: string, data: string}[]
 local function hammerspoon_write(items)
-  if vim.fn.executable("hs") == 0 then
+  if vim.fn.executable("hs2") == 0 then
     vim.notify(
-      "fancy-clip: Hammerspoon CLI tool 'hs' not found.",
+      "fancy-clip: Hammerspoon 2 CLI tool 'hs2' not found.",
       vim.log.levels.ERROR
     )
     return
@@ -123,36 +94,27 @@ local function hammerspoon_write(items)
   for _, item in ipairs(items) do
     by_uti[MIME_TO_UTI[item.mime] or item.mime] = item.data
   end
-  local encoded_data = vim.json.encode(by_uti)
-
-  local fd, filename_or_err = vim.uv.fs_mkstemp("/tmp/fancy-clip-XXXXXX")
-  assert(fd, "Failed to create temporary file: " .. filename_or_err)
-  local tempfile_path = filename_or_err
-
-  local bytes, err = vim.uv.fs_write(fd, encoded_data, -1)
-  assert(
-    bytes == #encoded_data,
-    "Failed to write to temporary file: " .. (err or "unknown error")
+  -- hs2 evaluates stdin line by line; JSON escapes newlines, so the whole
+  -- object literal fits on a single line.
+  local code = ("hs.pasteboard.writeObjects(%s)\n"):format(
+    vim.json.encode(by_uti)
   )
 
-  local ok
-  ok, err = vim.uv.fs_close(fd)
-  assert(ok, err)
-
-  vim.system(
-    { "hs", "--", tempfile_path },
-    { stdin = hammerspoon_code },
-    function(out)
-      if out.code ~= 0 then
-        vim.schedule(function()
-          vim.notify(
-            "fancy-clip: Hammerspoon failed: " .. out.stderr,
-            vim.log.levels.ERROR
-          )
-        end)
-      end
+  vim.system({ "hs2", "--no-prompt" }, { stdin = code }, function(out)
+    local result = vim.trim(out.stdout or "")
+    if out.code ~= 0 or result ~= "true" then
+      local msg = vim.trim((out.stderr or "") .. "\n" .. result)
+      vim.schedule(function()
+        vim.notify(
+          ("fancy-clip: Hammerspoon 2 failed (exit %d): %s"):format(
+            out.code,
+            msg
+          ),
+          vim.log.levels.ERROR
+        )
+      end)
     end
-  )
+  end)
 end
 
 -- Swap to osc5522_write once Rex keeps text/html on OSC 5522 writes.
